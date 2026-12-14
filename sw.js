@@ -1,5 +1,5 @@
 // Tukar nombor versi ini setiap kali fail app dikemas kini, supaya telefon ambil versi baharu.
-const VERSI = 'hafaz-surah-v1';
+const VERSI = 'hafaz-surah-v2';
 const FAIL = [
   './', './index.html', './pantau.html', './config.js', './pwa.js',
   './manifest.json', './manifest-pantau.json',

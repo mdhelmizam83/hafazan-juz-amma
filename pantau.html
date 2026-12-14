@@ -150,7 +150,7 @@ button:disabled{opacity:.5}
   <section class="card">
     <h3>Aktiviti 7 hari <small id="wkSum"></small></h3>
     <div class="chart" id="chart"></div>
-    <div class="legend"><span><i style="background:rgba(255,61,139,.5);border:1px solid var(--pink)"></i>Cubaan ayat</span><span><i style="background:var(--em)"></i>Lulus</span></div>
+    <div class="legend"><span><i style="background:rgba(255,61,139,.5);border:1px solid var(--pink)"></i>Ujian surah</span><span><i style="background:var(--em)"></i>Lulus</span></div>
   </section>
 
   <style>
@@ -167,6 +167,7 @@ button:disabled{opacity:.5}
   .su.cur .no{border-color:var(--em);color:var(--em)}
   .su.sel{outline:2px solid #fff;outline-offset:1px}
   .det{background:#0a0c28;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:-2px 0 4px}
+  .det p{margin:6px 0 0;font-size:14px}.det .ar{font-size:20px;line-height:1.8;color:#cbd3ff}
   .cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:5px;margin-top:8px}
   .cell{min-height:42px;border-radius:10px;display:grid;place-items:center;text-align:center;font-weight:800;font-size:13px;line-height:1.05;background:#10143a;border:1px solid var(--line);color:#535ca3}
   .cell small{display:block;font-size:10px;font-weight:700;margin-top:2px}
@@ -177,7 +178,7 @@ button:disabled{opacity:.5}
   .filt button.on{background:#20266b;border-color:var(--em);color:var(--em)}
   </style>
   <section class="card">
-    <h3>Rekod hafazan <small>Tekan surah untuk butiran ayat</small></h3>
+    <h3>Rekod hafazan <small>Tekan surah untuk butiran</small></h3>
     <div class="filt" id="filt"><button data-f="all" class="on">Semua</button><button data-f="done">Sudah hafal</button><button data-f="go">Sedang dihafal</button></div>
     <div class="rk" id="rk" style="margin-top:10px"></div>
   </section>
@@ -260,36 +261,37 @@ async function loadDash(){
   $('upd').textContent='Memuatkan…';
   try{D=await api({action:'pantau',kod:A.kod});keep();drawDash();show('dash');stamp()}catch(e){fail(e)}}
 function stats(){
-  const m={};D.ayat.forEach(o=>{(m[o.surah]=m[o.surah]||{})[o.ayat]=o});
-  const per=SU.map(([n,lt,t])=>{const x=m[n]||{},l=Object.values(x).filter(o=>o.lulus).length;return{n,lt,t,l,tried:Object.keys(x).length,done:l>=t,date:D.tarikh_surah[n]||'',ay:x}});
-  let cur=per.findIndex(p=>!p.done);return{per,cur}}
+  const m={};D.surah.forEach(o=>m[o.surah]=o);
+  const per=SU.map(([n,lt,t])=>{const o=m[n]||{};return{n,lt,t,done:!!o.lulus,date:o.tarikh_hafal||'',best:o.markah||0,tries:o.cubaan||0}});
+  return{per,cur:per.findIndex(p=>!p.done)}}
 function drawDash(){
-  const{per,cur}=stats();const done=per.filter(p=>p.done).length,ay=per.reduce((s,p)=>s+Math.min(p.l,p.t),0);
+  const{per,cur}=stats();const done=per.filter(p=>p.done).length,ay=per.reduce((s,p)=>s+(p.done?p.t:0),0);
   const c=colOf(D.kod);$('dAv').style.setProperty('--c',c);$('dAv').textContent=init(D.nama);$('dNama').textContent=D.nama;
-  $('dStatus').textContent=cur<0?'Semua 35 surah sudah dihafal':'Sedang menghafal Surah '+per[cur].lt+' ('+per[cur].l+'/'+per[cur].t+' ayat)';
+  $('dStatus').textContent=cur<0?'Semua 35 surah sudah dihafal':'Sedang menghafal Surah '+per[cur].lt+(per[cur].tries?' ('+per[cur].tries+' cubaan, terbaik '+per[cur].best+'%)':'');
   const pct=Math.round(done/35*100);$('dPct').textContent=pct+'%';$('dCount').textContent=done+' / 35 surah · '+ay+' / '+TOT+' ayat';$('dBar').style.width=pct+'%';
   const last=D.log.length?D.log[0].masa:'';
   $('dMula').textContent=(D.mula?'Mula '+tglD(D.mula)+' · ':'')+'Aktiviti terakhir: '+rel(last);
   $('tSurah').textContent=done;$('tAyat').textContent=ay;$('tAvg').textContent=D.purata+'%';$('tStreak').textContent=D.berturut;
-  const wk=D.hari.reduce((s,h)=>s+h.lulus,0);$('wkSum').textContent=wk+' ayat lulus minggu ini';
+  const wk=D.hari.reduce((s,h)=>s+h.lulus,0);$('wkSum').textContent=wk+' surah lulus minggu ini';
   const mx=Math.max(1,...D.hari.map(h=>h.cubaan));
   $('chart').innerHTML=D.hari.map((h,i)=>{const dt=new Date(h.tarikh+'T12:00:00+08:00');
     return `<div class="col ${i===6?'today':''}"><span class="v">${h.cubaan||''}</span><div class="b" style="height:${h.cubaan/mx*100}%"><i style="height:${h.cubaan?h.lulus/h.cubaan*100:0}%"></i></div><span class="d">${i===6?'Hari ini':HARI[dt.getDay()]}</span></div>`}).join('');
   drawRk(per,cur);
-  const hard=[];per.forEach(p=>Object.values(p.ay).forEach(o=>{if(!o.lulus&&o.cubaan>=3)hard.push({p,o})}));
+  const hard=per.filter(p=>!p.done&&p.tries>=3).sort((a,b)=>b.tries-a.tries).slice(0,4);
   $('attn').classList.toggle('hide',!hard.length);
-  $('warn').innerHTML=hard.sort((a,b)=>b.o.cubaan-a.o.cubaan).slice(0,4).map(({p,o})=>`<li><span><b>${esc(p.lt)} ayat ${o.ayat}</b><br><span class="mute" style="font-size:13px">${o.cubaan} cubaan, belum lulus · markah terbaik ${o.markah}%</span></span><span class="pill no">Bantu anak</span></li>`).join('');
+  $('warn').innerHTML=hard.map(p=>{const l=D.log.find(o=>o.jenis==='surah'&&o.surah===p.n&&o.ayat_lemah);
+    return `<li><span><b>Surah ${esc(p.lt)}</b><br><span class="mute" style="font-size:13px">${p.tries} cubaan, belum lulus · terbaik ${p.best}%${l?' · ayat lemah: '+esc(l.ayat_lemah):''}</span></span><span class="pill no">Bantu anak</span></li>`}).join('');
   drawLog()}
 function drawRk(per,cur){
   if(!per){const s=stats();per=s.per;cur=s.cur}
-  const rows=per.map((p,i)=>({p,i})).filter(({p,i})=>filt==='all'||(filt==='done'?p.done:(!p.done&&(p.l>0||i===cur))));
+  const rows=per.map((p,i)=>({p,i})).filter(({p,i})=>filt==='all'||(filt==='done'?p.done:(!p.done&&(p.tries>0||i===cur))));
   $('rk').innerHTML=rows.length?rows.map(({p,i})=>{
-    const st=p.done?'Dihafal '+tglD(p.date):p.l?p.l+' / '+p.t+' ayat dihafal':i===cur?'Sedang dihafal · '+p.t+' ayat':i<cur||p.tried?'Belum lulus':'Belum mula';
+    const st=p.done?'Dihafal '+tglD(p.date)+' · '+p.best+'%':p.tries?p.tries+' cubaan · terbaik '+p.best+'%':i===cur?'Sedang dihafal · '+p.t+' ayat':p.t+' ayat · belum mula';
     let det='';
-    if(open===p.n){let cells='';for(let a=1;a<=p.t;a++){const o=p.ay[a];cells+=`<div class="cell ${o?(o.lulus?'done':'try'):''}">${a}${o?`<small>${o.lulus?o.markah+'%':o.cubaan+'x'}</small>`:''}</div>`}
-      const tc=Object.values(p.ay).reduce((s,o)=>s+o.cubaan,0);
-      det=`<div class="det"><span class="mute" style="font-size:13px">${p.t} ayat · ${tc} cubaan${p.done?' · dihafal '+esc(tglD(p.date)):''}</span><div class="cells">${cells}</div></div>`}
-    return `<button class="su ${p.done?'done':''} ${i===cur?'cur':''} ${open===p.n?'sel':''}" data-n="${p.n}"><span class="no">${p.n}</span><span><b>${esc(p.lt)}</b><span class="mb"><i style="width:${Math.min(p.l,p.t)/p.t*100}%"></i></span><span class="st">${esc(st)}</span></span>${p.done?'<span class="pill gd">Hafal</span>':''}</button>${det}`}).join('')
+    if(open===p.n){const last=D.log.find(o=>o.jenis==='surah'&&o.surah===p.n);
+      det=`<div class="det"><span class="mute" style="font-size:13px">${p.t} ayat · ${p.tries} ujian · markah terbaik ${p.best}%${p.done?' · dihafal '+esc(tglD(p.date)):''}</span>`+
+        (last?`<p>Ujian terakhir: <b>${esc(last.markah)}%</b> · ${esc(tgl(last.masa))}${last.cara==='ibubapa'?' · disahkan ibu bapa':''}</p>${last.ayat_lemah?`<p style="color:#ffb3c1">Ayat perlu diulang: ${esc(last.ayat_lemah)}</p>`:''}${last.bacaan?`<p class="mute" style="font-size:13px">Apa yang didengar app:</p><p class="ar">${esc(last.bacaan)}</p>`:''}`:'<p class="mute">Belum ada ujian untuk surah ini.</p>')+'</div>'}
+    return `<button class="su ${p.done?'done':''} ${i===cur?'cur':''} ${open===p.n?'sel':''}" data-n="${p.n}"><span class="no">${p.n}</span><span><b>${esc(p.lt)}</b><span class="mb"><i style="width:${p.done?100:p.best}%"></i></span><span class="st">${esc(st)}</span></span>${p.done?'<span class="pill gd">Hafal</span>':''}</button>${det}`}).join('')
    :'<p class="mute">Tiada surah dalam pilihan ini.</p>'}
 function drawLog(){
   const L=D.log,sh=all?L:L.slice(0,8);
@@ -297,8 +299,8 @@ function drawLog(){
   $('more').classList.toggle('hide',all||L.length<=8);
   $('log').innerHTML=sh.length?sh.map(o=>{
     if(o.jenis==='reset')return `<li><span class="dot no">↺</span><div><b>Kemajuan dipadam</b><div class="t">${esc(tgl(o.masa))}</div></div><span class="pill no">Reset</span></li>`;
-    if(o.jenis==='surah')return `<li><span class="dot gd">${esc(o.surah)}</span><div><b>${esc(NM[o.surah]||o.surah)} · seluruh surah</b><div class="t">${esc(tgl(o.masa))} · Disahkan ibu bapa</div></div><span class="pill gd">Hafal</span></li>`;
-    return `<li><span class="dot ${o.lulus?'ok':'no'}">${esc(o.surah)}</span><div><b>${esc(NM[o.surah]||o.surah)} ayat ${esc(o.ayat)} · ${esc(o.markah)}%</b><div class="t">${esc(tgl(o.masa))} · ${o.cara==='ibubapa'?'Disahkan ibu bapa':'Semakan suara'}</div></div><span class="pill ${o.lulus?'ok':'no'}">${o.lulus?'Lulus':'Belum'}</span>${o.bacaan?`<details><summary>Apa yang didengar app</summary><p class="ar">${esc(o.bacaan)}</p></details>`:''}</li>`}).join(''):'<li><span class="t">Belum ada cubaan.</span></li>'}
+    const pb=o.cara==='ibubapa';
+    return `<li><span class="dot ${pb?'gd':o.lulus?'ok':'no'}">${esc(o.surah)}</span><div><b>${esc(NM[o.surah]||o.surah)} · ${pb?'disahkan':esc(o.markah)+'%'}</b><div class="t">${esc(tgl(o.masa))} · ${pb?'Disahkan ibu bapa':'Ujian seluruh surah'}${o.ayat_lemah?' · ayat lemah: '+esc(o.ayat_lemah):''}</div></div><span class="pill ${pb?'gd':o.lulus?'ok':'no'}">${o.lulus?'Lulus':'Belum'}</span>${o.bacaan?`<details><summary>Apa yang didengar app</summary><p class="ar">${esc(o.bacaan)}</p></details>`:''}</li>`}).join(''):'<li><span class="t">Belum ada cubaan.</span></li>'}
 
 $('rk').onclick=e=>{const b=e.target.closest('.su');if(!b)return;const n=+b.dataset.n;open=open===n?0:n;drawRk()};
 $('filt').onclick=e=>{const b=e.target.closest('button');if(!b)return;filt=b.dataset.f;document.querySelectorAll('#filt button').forEach(x=>x.classList.toggle('on',x===b));drawRk()};
