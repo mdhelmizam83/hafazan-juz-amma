@@ -1,0 +1,33 @@
+{
+ "id": "./index.html",
+ "name": "Hafaz Surah",
+ "short_name": "Hafaz Surah",
+ "description": "Hafazan Al-Fatihah dan Juz 'Amma ayat demi ayat dengan semakan suara",
+ "lang": "ms",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#070818",
+ "theme_color": "#070818",
+ "icons": [
+  {
+   "src": "anak-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "anak-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "anak-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
